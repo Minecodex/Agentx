@@ -23,7 +23,7 @@ export function McpDocumentation({ applicationId, revision }: { applicationId: s
       <div className="grid grid-cols-2 gap-5"><div><h4 className="mb-2 text-xs font-medium">{t('mcp.inputSchema')}</h4><JsonSchemaViewer schema={publication.inputSchema} /></div><div><h4 className="mb-2 text-xs font-medium">{t('mcp.outputSchema')}</h4><JsonSchemaViewer schema={publication.outputSchema} /></div></div>
       <details className="rounded-lg border border-border p-3 text-xs"><summary className="cursor-pointer font-medium">{t('applicationMcp.protocol')} · {publication.protocolVersion}</summary><p className="mt-3 leading-5 text-muted-foreground">{t('applicationMcp.helpers')}</p><code className="mt-2 block">get_task · submit_task_input · cancel_task</code><p className="mt-3 leading-5 text-muted-foreground">{t('applicationMcp.revisionHint', { revision: publication.revision })}</p></details>
     </Card>
-    <McpClients key={publication.publicationId} applicationId={applicationId} publicationId={publication.publicationId} toolName={publication.toolName} url={url} />
-    <McpDiagnostics key={publication.publicationId} applicationId={applicationId} publicationId={publication.publicationId} />
+    <McpClients applicationId={applicationId} publicationId={publication.publicationId} toolName={publication.toolName} url={url} />
+    <McpDiagnostics applicationId={applicationId} publicationId={publication.publicationId} />
   </div>
 }

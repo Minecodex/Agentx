@@ -12,7 +12,7 @@ Agentx 使用四个独立 Helm Release 管理核心资源，使用 Rust 原生 `
 
 Release 同时提供可直接下载的 Windows/Linux 单文件二进制和完整归档包。归档包含 `agentxctl`、三个 Values 示例和许可证；四个 Agentx Chart、JSON Schema、Docker Hub Beta Values、ingress-nginx Chart 与 Values 已嵌入二进制，安装时不会下载部署资源。
 
-当前版本为 [agentxctl-v0.0.5-beta](https://github.com/Minecodex/Agentx/releases/tag/agentxctl-v0.0.5-beta)，默认部署 `v0.0.5-beta` 镜像。下载和校验命令见 [README 快速部署](../README.md#快速部署-docker-hub-beta)。升级时下载新版 ctl 后运行 `upgrade`；旧二进制不会自动改用新版镜像，自定义 Values 的镜像标签也需同步更新。
+当前版本为 [agentxctl-v0.0.6-beta](https://github.com/Minecodex/Agentx/releases/tag/agentxctl-v0.0.6-beta)，默认部署 `v0.0.6-beta` 镜像。下载和校验命令见 [README 快速部署](../README.md#快速部署-docker-hub-beta)。升级时下载新版 ctl 后运行 `upgrade`；旧二进制不会自动改用新版镜像，自定义 Values 的镜像标签也需同步更新。
 
 ```bash
 agentxctl validate
@@ -113,21 +113,19 @@ agentxctl uninstall --target all --purge-data --yes
 
 1. 更新 `Cargo.toml` 的 workspace 版本、`deploy/values/dockerhub-beta.yaml` 镜像标签、四个 Chart 的版本、README 下载链接和 `docs/releases/agentxctl-v<版本>.md`。ctl 继承 workspace 版本。
 2. 执行发布版本检查、ctl 测试和安装包验证，将版本变更通过 PR 合入受保护的 `master`。发布 Tag 必须指向该主分支提交。
-3. 推送 ctl Tag 后，工作流在 Windows/Linux 托管 Runner 构建并验证安装包，再在 Linux AMD64 托管 Runner 使用既有 `cargo xtask images` 构建、标记源码身份并推送全部正式镜像。发布需要配置 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`；镜像构建成功后才进入认证和公开 Release 阶段。
+3. 从已合并的主分支提交创建新的版本标签。常规标签任务执行完整托管软件验收，保存候选制品。独立环境认证和公开发布的要求见 [CI 说明](../docs/ci.md)。
 
 ```bash
-uv run --frozen --group test python -m tools.scripts.release.verify_release --version agentxctl-v0.0.5-beta --versions-only
-git fetch origin
-git merge --ff-only origin/master
-git tag agentxctl-v0.0.5-beta
-git push origin agentxctl-v0.0.5-beta
+uv run --frozen --group test python -m tools.scripts.release.verify_release --version agentxctl-v0.0.6-beta --versions-only
 ```
 
-镜像发布需要维护者的 Docker Hub 权限。Tag 工作流从同一提交构建两个平台的 ctl 和全部镜像，验证内嵌版本与公开镜像，再将完整资产上传到草稿并公开 Release。已公开版本不会被覆盖；修订使用新版本。`release-images.json` 随 Release 一起发布，提供镜像摘要核对依据。
+### 开发 Beta 制品
 
-集群 E2E 和发布认证使用 GitHub 托管 Ubuntu / Minikube，不需要本地 Runner。完整发布仍要求九领域、两小时容量、备份恢复、滚动升级和供应链证据全部通过；Kimi 测试凭证使用 `AGENTX_E2E_KIMI_API_KEY` Actions Secret。Actions 的手动运行入口可输入已有不可变 Tag 重新认证，复用并验证已推送的镜像，不覆盖它们。
+本次 `v0.0.6-beta` 按[开发预发布范围](../docs/releases/agentxctl-v0.0.6-beta.md)交付。维护者从受保护的 `master` 手动运行 [Beta artifacts](../.github/workflows/beta-artifacts.yml)，提供与当前提交相同的 `agentxctl-vX.Y.Z-beta` 标签。镜像推送使用仓库的 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`。
 
-4. 工作流成功后，从公开 Release 下载二进制并核对 SHA-256，在仓库外验证 `--version`、`validate` 和 `render`，再使用 `pytest tests/e2e` 完成临时 Namespace 安装验收。主分支已由版本 PR 更新，无需直接推送主分支。
+两个平台分别构建 CLI 并实测单文件与归档。镜像任务只选择 Docker Hub Values 中的 11 个服务，复用 `cargo xtask images`，已有标签不覆盖。最后通过 Linux CLI 渲染目标清单，检查所有公开镜像的摘要、架构、源码提交和源码树哈希。任一镜像来源不符时核验失败。
+
+工作流只上传候选文件并推送开发镜像。维护者核验两份归档、两个单文件、四份校验文件和 `release-images.json` 后，使用 GitHub 草稿一次性公开为 Pre-release。镜像清单保留 `inspected` 和 `manifestSignatureVerified: false`。正式发布仍由 `tools/scripts/release/publish_release.py` 检查完整认证证据。
 
 ### 本地开发
 

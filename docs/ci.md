@@ -2,6 +2,10 @@
 
 日常开发使用功能分支和 PR。默认分支要求 GitHub Actions 的固定 `CI` 检查、同步最新主分支并解决审查讨论。PR 和普通主分支提交仅要求源码与前端检查，Kubernetes 系统验收和画布性能改为版本发布门禁；必需 Job 失败、取消或意外跳过不能通过汇总门禁。禁止强推和删除，不设置管理员绕过。
 
+## 开发预发布
+
+[`v0.0.6-beta`](releases/agentxctl-v0.0.6-beta.md) 经维护者授权按开发 Beta 交付。保留受保护分支的必需 CI，另以[手动制品任务](../.github/workflows/beta-artifacts.yml)构建双平台 CLI、推送 Docker Hub 开发镜像并校验其源码身份。该任务没有 GitHub 写权限，不生成生产认证标记。完整托管验收和独立环境认证的结果单独记录，不计入本次开发 Beta 的制品核验。详见[部署手册](../deploy/README.md#开发-beta-制品)。
+
 ## 执行层级
 
 | 入口 | 实际范围 |
@@ -46,7 +50,7 @@ uv run --frozen --group test pytest tests/e2e --minikube --values deploy/values/
 uv run --frozen --group test pytest tests/e2e/product/test_canvas_performance.py --minikube --values deploy/values/local.yaml
 ```
 
-独立环境具备后使用默认 independent 范围、真实临时提供商凭据和实际兼容 Worker 摘要执行既有认证；现有 `tools/scripts/release` 的完整证据、签名与公开发布校验继续保留。Actions 不推送 Docker Hub 镜像、不创建公开 CLI Release，也不依赖专用 Runner、Actions Secret 或 Environment。
+独立环境具备后使用默认 independent 范围、真实临时提供商凭据和实际兼容 Worker 摘要执行既有认证；现有 `tools/scripts/release` 的完整证据、签名与公开发布校验继续保留。常规 quality 和 agentxctl-release 工作流不推送 Docker Hub 镜像、不创建公开 CLI Release，也不依赖专用 Runner、Actions Secret 或 Environment。
 
 隔离的 boundary-echo-mcp 仅加入 local 测试 values 和托管临时集群的 HTTP 提供商服务白名单；生产默认值和 HTTPS/域名校验保持原有要求。使用自定义独立验收 values 时，也需显式列入该测试服务。
 

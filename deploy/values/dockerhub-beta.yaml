@@ -7,7 +7,7 @@ global:
   images:
     registry: kakj
     repositoryPrefix: agentx-
-    tag: v0.0.5-beta
+    tag: v0.0.6-beta
     pullPolicy: Always
     services:
     - agentx-migrate
