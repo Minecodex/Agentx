@@ -54,7 +54,7 @@ export function ApplicationMcpTab({ applicationId, deployments, defaultDescripti
           <Button size="sm" disabled={pending || !businessDeployment} title={!businessDeployment ? t('applicationMcp.deploymentRequired') : undefined} onClick={() => setEditing(true)}><Pencil className="mr-2 size-3.5" />{t('applicationMcp.change')}</Button>
         </div>
       </div>
-      <McpDocumentation applicationId={applicationId} revision={active} />
+      <McpDocumentation key={active.publication.publicationId} applicationId={applicationId} revision={active} />
     </> : !versions.error && <Card className="flex min-h-72 flex-col items-center justify-center gap-4 p-8">
       <Radio className="size-9 text-muted-foreground" aria-hidden="true" />
       <Button disabled={pending || !currentDeployments.length} title={!currentDeployments.length ? t('applicationMcp.deploymentRequired') : undefined} onClick={() => setEditing(true)}>{t('applicationMcp.publish')}</Button>

@@ -6,7 +6,7 @@ export const chartPalette = {
   warning: 'var(--ui-warning, #d97706)',
   danger: 'var(--ui-danger, #dc4c64)',
   muted: 'var(--ui-muted, #8891a5)',
-  axis: 'var(--ui-muted, #8891a5)',
+  axis: 'var(--ui-muted-foreground)',
   grid: 'var(--ui-border, #e4e7ec)',
   surface: 'var(--ui-canvas, #f7f8fa)',
 } as const

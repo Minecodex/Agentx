@@ -1,0 +1,151 @@
+name: Beta artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing agentxctl-vX.Y.Z-beta tag at the tip of master
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-artifacts-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  source:
+    if: github.ref == 'refs/heads/master' && github.ref_protected
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.13"
+      - name: Require the protected branch, tag and source versions to agree
+        run: |
+          uv run --frozen --group test python - <<'PY'
+          import os, re, subprocess
+          from tools.scripts.release.verify_release import verify_versions
+
+          tag = os.environ["TAG"]
+          if not re.fullmatch(r"agentxctl-v[0-9]+\.[0-9]+\.[0-9]+-beta", tag):
+              raise SystemExit("Only development beta tags are accepted")
+          for ref in [f"refs/tags/{tag}^{{commit}}", "origin/master"]:
+              if subprocess.check_output(["git", "rev-parse", "--verify", ref], text=True).strip() != os.environ["GITHUB_SHA"]:
+                  raise SystemExit(f"{ref} does not match the requested master commit")
+          verify_versions(tag.removeprefix("agentxctl-v"))
+          PY
+
+  packages:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl}
+          - {os: windows-2025, target: x86_64-pc-windows-msvc}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+          targets: ${{ matrix.target }}
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.33.4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --release --locked -p agentxctl --target "${{ matrix.target }}"
+      - run: python tools/scripts/release/package_agentxctl.py --version "$TAG" --target "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta-${{ matrix.target }}
+          path: .local/dist
+          if-no-files-found: error
+
+  images:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        services:
+          - web-console
+          - agentx-migrate agentx-bootstrap agentx-doctor
+          - platform-control
+          - runtime-gateway workflow-runtime
+          - workflow-worker sandbox-manager
+          - agentx-egress-gateway observability
+    env:
+      DOCKER_DEFAULT_PLATFORM: linux/amd64
+      SERVICES: ${{ matrix.services }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.13"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build only missing beta images with source labels
+        run: uv run --frozen --group test python -m tools.scripts.release.beta_images $SERVICES
+
+  inspect:
+    needs: [packages, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.13"
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: beta-x86_64-unknown-linux-musl
+          path: .local/dist
+      - name: Check public image digests and source labels against the packaged CLI
+        run: |
+          chmod +x .local/dist/agentxctl-linux-x86_64
+          uv run --frozen --group test python -m tools.scripts.release.prepare_candidate \
+            --version "$TAG" --binary .local/dist/agentxctl-linux-x86_64 \
+            --values deploy/values/dockerhub-beta.yaml --run-id "beta-$GITHUB_RUN_ID" --directory .local/dist
+          mv .local/dist/release-images-inspected.json .local/dist/release-images.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta-image-digests
+          path: .local/dist/release-images.json
+          if-no-files-found: error
